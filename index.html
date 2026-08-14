@@ -221,7 +221,12 @@ main{padding:28px 34px 30px;max-width:1560px;width:100%;margin:auto}
   <div class="field"><label>STORE STYLE</label><input id="style" value="cute, modern, lifestyle retail"></div>
 </div>
 <div class="field"><label>OPTIONAL CONTEXT</label><input id="context" placeholder="e.g. kids gifting, office, travel, premium"></div>
-<button class="run" id="run" disabled>✦ Analyze Locally & Suggest 10 Names</button>
+<div class="row" style="margin-top:12px">
+      <button class="btn purple" id="fastMode" type="button">⚡ Fast Mode</button>
+      <button class="btn" id="deepMode" type="button">🧠 Deep Mode</button>
+    </div>
+    <div class="note" id="modeNote"><b>Fast Mode:</b> analyzes the first/main image, skips OCR, uses indexed CSV lookup and returns suggestions faster.</div>
+    <button class="run" id="run" disabled>✦ Analyze & Suggest 10 Names</button>
 <div class="status" id="runStatus">Waiting for saved master and product image.</div>
 </section>
 
@@ -238,7 +243,7 @@ main{padding:28px 34px 30px;max-width:1560px;width:100%;margin:auto}
 <div>
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:9px">
     <b style="font-size:12px">10 suggested product names</b>
-    <button class="btn" id="copy">Copy All</button>
+    <div style="display:flex;gap:8px"><button class="btn" id="copy">Copy All</button><button class="btn dark" id="nextProduct">Next Product</button></div>
   </div>
   <div class="names" id="names"></div>
 </div>
@@ -273,17 +278,20 @@ const DB_NAME='RetailVisionLocalDB', DB_VERSION=1;
 const STORE_MASTER='master', STORE_HISTORY='history';
 let db=null;
 
-const S={rows:[],names:new Set(),reserved:new Set(),hsnMap:new Map(),images:[],classifier:null,device:'wasm',history:[]};
+const S={rows:[],names:new Set(),reserved:new Set(),hsnMap:new Map(),images:[],classifier:null,device:'wasm',history:[],mode:'fast',wordIndex:new Map()};
 const $=x=>document.getElementById(x);
 const TAXONOMY=[
-'water bottle','sipper bottle','vacuum flask','tumbler','travel mug','ceramic mug','glass cup','lunch box','food container',
-'storage box','organizer box','jewellery box','trinket box','piggy bank','photo frame','table lamp','night lamp','silicone lamp',
-'soft toy','plush toy','keychain','bag charm','luggage tag','handbag','pouch','wallet','coin purse','backpack','tote bag',
-'notebook','journal','diary','pen','pencil','pencil case','stationery set','art kit','DIY craft kit','sticker set','bookmark',
-'hair clip','hair band','scrunchie','hair accessory','bracelet','necklace','earrings','ring','jewellery accessory',
-'phone stand','phone case','cable organizer','desk organizer','alarm clock','wall clock','mirror','comb','cosmetic pouch',
-'candle','room decor','figurine','decorative ornament','plant pot','vase','coaster','tray','plate','bowl','cutlery',
-'umbrella','travel accessory','eye mask','neck pillow','slippers','socks','cap','hat','fashion accessory','kids toy','board game'
+'water bottle','tumbler','mug','lunch box','storage box','jewellery box','photo frame','lamp',
+'soft toy','keychain','bag charm','handbag','pouch','wallet','backpack','notebook','pen','pencil case',
+'stationery set','DIY craft kit','hair accessory','jewellery accessory','phone accessory','desk organizer',
+'clock','mirror','cosmetic pouch','room decor','figurine','coaster','tray','travel accessory','socks','fashion accessory','kids toy'
+];
+const SECONDARY_TAXONOMY=[
+'sipper bottle','vacuum flask','travel mug','ceramic mug','glass cup','food container','organizer box','trinket box',
+'piggy bank','table lamp','night lamp','silicone lamp','plush toy','luggage tag','coin purse','tote bag','journal','diary',
+'pencil','art kit','sticker set','bookmark','hair clip','hair band','scrunchie','bracelet','necklace','earrings','ring',
+'phone stand','phone case','cable organizer','alarm clock','wall clock','comb','candle','decorative ornament','plant pot',
+'vase','plate','bowl','cutlery','umbrella','eye mask','neck pillow','slippers','cap','hat','board game'
 ];
 const STYLE_WORDS=['Mochi','Mello','Nova','Pico','Luna','Nook','Pop','Doodle','Bloom','Peachy','Puffy','Mini','Aura','Bunny','Cloud','Misty','Cosmo','Sunny','Berry','Coco','Kiko','Nori','Mimi','Boba'];
 
@@ -314,7 +322,12 @@ function hydrateMaster(payload){
  S.rows=payload.rows||[];
  S.names=new Set(S.rows.map(x=>norm(x.name)));
  S.hsnMap=new Map();
- S.rows.forEach(x=>{if(!x.hsn)return;if(!S.hsnMap.has(x.hsn))S.hsnMap.set(x.hsn,[]);S.hsnMap.get(x.hsn).push(x)});
+ S.wordIndex=new Map();
+ S.rows.forEach((x,idx)=>{
+   if(x.hsn){if(!S.hsnMap.has(x.hsn))S.hsnMap.set(x.hsn,[]);S.hsnMap.get(x.hsn).push(x)}
+   const words=new Set(norm(`${x.name} ${x.cat||''} ${x.sub||''}`).split(' ').filter(w=>w.length>2));
+   words.forEach(w=>{if(!S.wordIndex.has(w))S.wordIndex.set(w,new Set());S.wordIndex.get(w).add(idx)});
+ });
  $('stats').classList.toggle('hidden',!S.rows.length);
  $('rows').textContent=S.rows.length.toLocaleString();
  $('unique').textContent=S.names.size.toLocaleString();
@@ -356,7 +369,14 @@ async function loadModel(){
  $('loadBar').style.width='100%';$('aiState').textContent='Ready';$('modelStatus').textContent='Vision model loaded locally ✓';
 }
 async function localOCR(file){if(!window.Tesseract)return '';try{const {data:{text}}=await window.Tesseract.recognize(file,'eng',{logger:()=>{}});return text.trim().replace(/\s+/g,' ').slice(0,250)}catch{return ''}}
-function refsFor(q,limit=30){return S.rows.map(x=>({...x,score:Math.max(sim(q,x.name),sim(q,`${x.cat} ${x.sub} ${x.name}`))})).sort((a,b)=>b.score-a.score).slice(0,limit)}
+function refsFor(q,limit=30){
+ const words=norm(q).split(' ').filter(w=>w.length>2);
+ const ids=new Set();
+ words.forEach(w=>{const hit=S.wordIndex.get(w);if(hit)hit.forEach(i=>ids.add(i))});
+ let pool=ids.size?[...ids].slice(0,700).map(i=>S.rows[i]):S.rows.slice(0,1200);
+ return pool.map(x=>({...x,score:Math.max(sim(q,x.name),sim(q,`${x.cat||''} ${x.sub||''} ${x.name}`))}))
+   .sort((a,b)=>b.score-a.score).slice(0,limit);
+}
 function chooseHSN(refs){const m=new Map();refs.forEach((r,i)=>{if(!r.hsn)return;const w=(r.score+.05)*(1/(1+i*.03));m.set(r.hsn,(m.get(r.hsn)||0)+w)});const best=[...m.entries()].sort((a,b)=>b[1]-a[1])[0];if(!best)return {code:'—',confidence:0};const total=[...m.values()].reduce((a,b)=>a+b,0)||1;return {code:best[0],confidence:Math.min(95,Math.round(45+50*best[1]/total))}}
 function uniqueness(name){
  const n=norm(name);
@@ -402,24 +422,56 @@ function renderHistory(){
 }
 
 async function analyze(){
- $('run').disabled=true;$('runStatus').textContent='Loading local AI…';
+ $('run').disabled=true;
+ $('runStatus').textContent=S.mode==='fast'?'Fast analysis starting…':'Deep analysis starting…';
+ const started=performance.now();
  try{
   await loadModel();
   let agg=new Map(),allOCR=[];
-  for(let i=0;i<S.images.length;i++){
-   $('runStatus').textContent=`Analyzing image ${i+1} of ${S.images.length} locally…`;
-   const out=await S.classifier(S.images[i].data,TAXONOMY,{hypothesis_template:'a retail product that is a {}'});
-   out.slice(0,8).forEach(x=>agg.set(x.label,(agg.get(x.label)||0)+x.score));
-   if(i<2){$('runStatus').textContent=`Reading visible text from image ${i+1}…`;const t=await localOCR(S.images[i].file);if(t)allOCR.push(t)}
+  const imgCount=S.mode==='fast'?Math.min(1,S.images.length):S.images.length;
+
+  for(let i=0;i<imgCount;i++){
+   $('runStatus').textContent=`Analyzing image ${i+1} of ${imgCount}…`;
+   const candidates=S.mode==='fast'?TAXONOMY:[...TAXONOMY,...SECONDARY_TAXONOMY];
+   const out=await S.classifier(S.images[i].data,candidates,{hypothesis_template:'a retail product that is a {}'});
+   out.slice(0,S.mode==='fast'?5:8).forEach(x=>agg.set(x.label,(agg.get(x.label)||0)+x.score));
+
+   if(S.mode==='deep' && i<2){
+    $('runStatus').textContent=`Reading visible text from image ${i+1}…`;
+    const t=await localOCR(S.images[i].file);
+    if(t)allOCR.push(t);
+   }
   }
-  const ranked=[...agg.entries()].sort((a,b)=>b[1]-a[1]),label=ranked[0]?.[0]||'retail product';
-  const visualConf=Math.min(99,Math.round(100*(ranked[0]?.[1]||0)/S.images.length)),ocr=allOCR.join(' | ');
-  const refs=refsFor(`${label} ${ocr}`,40),h=chooseHSN(refs),motifs=getMotifs(ocr,refs),names=makeNames(label,motifs,+$('maxLen').value||38);
-  const data={label,visualConf,ocr,ranked,refs,h,motifs,names};render(data);
-  await saveHistory({id:crypto.randomUUID(),date:Date.now(),detected:productCore(label),hsn:h.code,names,photos:S.images.length});
-  $('runStatus').textContent='Local analysis complete and history saved ✓';
- }catch(e){console.error(e);$('runStatus').textContent='Error: '+e.message}
- finally{$('run').disabled=false}
+
+  const ranked=[...agg.entries()].sort((a,b)=>b[1]-a[1]);
+  const label=ranked[0]?.[0]||'retail product';
+  const visualConf=Math.min(99,Math.round(100*(ranked[0]?.[1]||0)/Math.max(1,imgCount)));
+  const ocr=allOCR.join(' | ');
+
+  $('runStatus').textContent='Matching relevant products and HSN…';
+  const refs=refsFor(`${label} ${ocr}`,S.mode==='fast'?24:40);
+  const h=chooseHSN(refs);
+  const motifs=getMotifs(ocr,refs);
+  const names=makeNames(label,motifs,+$('maxLen').value||38);
+  const data={label,visualConf,ocr,ranked,refs,h,motifs,names};
+
+  render(data);
+
+  if(typeof saveHistory==='function'){
+   await saveHistory({
+    id:crypto.randomUUID(),date:Date.now(),detected:productCore(label),
+    hsn:h.code,names,photos:S.images.length
+   });
+  }
+
+  const secs=((performance.now()-started)/1000).toFixed(1);
+  $('runStatus').textContent=`${S.mode==='fast'?'Fast':'Deep'} analysis complete in ${secs}s ✓`;
+ }catch(e){
+  console.error(e);
+  $('runStatus').textContent='Error: '+e.message;
+ }finally{
+  $('run').disabled=false;
+ }
 }
 function render(r){
  $('empty').classList.add('hidden');$('result').classList.remove('hidden');$('detected').textContent=productCore(r.label);
@@ -444,7 +496,30 @@ for(const [id,type] of [['csvDrop','csv'],['imgDrop','img']]){
  el.ondragleave=()=>el.classList.remove('drag');
  el.ondrop=e=>{e.preventDefault();el.classList.remove('drag');type==='csv'?(e.dataTransfer.files[0]&&loadCSV(e.dataTransfer.files[0])):addImages(e.dataTransfer.files)}
 }
+
+function setMode(mode){
+ S.mode=mode;
+ $('fastMode').className='btn'+(mode==='fast'?' purple':'');
+ $('deepMode').className='btn'+(mode==='deep'?' purple':'');
+ $('modeNote').innerHTML=mode==='fast'
+  ? '<b>Fast Mode:</b> analyzes only the first/main image, skips OCR and uses indexed CSV matching.'
+  : '<b>Deep Mode:</b> analyzes all uploaded images and runs OCR on up to 2 images. Use for difficult products.';
+}
+$('fastMode').onclick=()=>setMode('fast');
+$('deepMode').onclick=()=>setMode('deep');
+setMode('fast');
+
 $('run').onclick=analyze;
+
+$('nextProduct').onclick=()=>{
+ S.images=[];
+ renderPhotos();
+ $('result').classList.add('hidden');
+ $('empty').classList.remove('hidden');
+ $('runStatus').textContent='Ready for next product. Add a new image.';
+ window.scrollTo({top:0,behavior:'smooth'});
+};
+
 
 $('clearMaster').onclick=async()=>{
  if(!confirm('Clear the saved Product Master from this browser?'))return;
