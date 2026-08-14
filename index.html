@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RetailVision Local AI</title>
+<style>
+:root{
+  --bg1:#eef3ff;--bg2:#f8f5ff;--bg3:#f4fbf8;--panel:rgba(255,255,255,.92);
+  --ink:#171923;--muted:#6c7280;--line:#e3e7ef;--purple:#6f4df7;--purple2:#9a68ff;
+  --blue:#3b82f6;--cyan:#22c1c3;--green:#14865a;--amber:#b7791f;--red:#b42318;
+  --shadow:0 18px 45px rgba(55,64,98,.10);--radius:22px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;color:var(--ink);
+  font-family:Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  background:
+    radial-gradient(circle at 12% 10%,rgba(111,77,247,.14),transparent 28%),
+    radial-gradient(circle at 88% 16%,rgba(34,193,195,.12),transparent 24%),
+    radial-gradient(circle at 80% 82%,rgba(59,130,246,.10),transparent 26%),
+    linear-gradient(135deg,var(--bg1),var(--bg2) 48%,var(--bg3));
+  background-attachment:fixed;
+}
+button,input{font:inherit}
+.app{display:grid;grid-template-columns:270px 1fr;min-height:100vh}
+aside{
+  background:linear-gradient(180deg,#11131a 0%,#171822 55%,#131622 100%);
+  color:white;padding:26px 20px;position:sticky;top:0;height:100vh;
+  border-right:1px solid rgba(255,255,255,.06)
+}
+.brand{display:flex;gap:12px;align-items:center}
+.logo{
+  width:42px;height:42px;border-radius:14px;
+  background:linear-gradient(135deg,#7357ff,#b66dff 58%,#28c7c4);
+  display:grid;place-items:center;font-weight:900;
+  box-shadow:0 12px 28px rgba(115,87,255,.34)
+}
+.brand h1{margin:0;font-size:16px}.brand small{display:block;color:#a4a7b4;margin-top:3px}
+.nav{margin-top:34px;display:grid;gap:8px}
+.nav div{padding:12px 13px;border-radius:12px;color:#b7bac5;font-size:14px}
+.nav .active{background:linear-gradient(90deg,rgba(111,77,247,.24),rgba(34,193,195,.08));color:#fff;border:1px solid rgba(149,120,255,.18)}
+.side{
+  position:absolute;left:20px;right:20px;bottom:20px;
+  background:linear-gradient(135deg,#20232d,#1b1d26);
+  border:1px solid #313642;padding:14px;border-radius:16px
+}
+.side b{font-size:12px}.side p{font-size:10px;color:#a6a9b5;line-height:1.5;margin:7px 0 0}
+main{padding:28px 34px 30px;max-width:1560px;width:100%;margin:auto}
+.top{display:flex;justify-content:space-between;gap:15px;align-items:flex-start;margin-bottom:22px}
+.top h2{margin:0;font-size:29px;letter-spacing:-.7px}
+.top p{margin:6px 0 0;color:var(--muted);font-size:12px}
+.pill{
+  padding:9px 12px;border-radius:999px;background:rgba(234,248,241,.92);
+  color:#0f734b;border:1px solid #cceadb;font-weight:800;font-size:11px;
+  box-shadow:0 8px 20px rgba(15,115,75,.08)
+}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.card{
+  background:var(--panel);backdrop-filter:blur(12px);
+  border:1px solid rgba(255,255,255,.75);
+  border-radius:var(--radius);padding:20px;box-shadow:var(--shadow)
+}
+.card.wide{grid-column:1/-1}
+.head{display:flex;justify-content:space-between;gap:12px;margin-bottom:15px}
+.head h3{font-size:15px;margin:0}
+.sub{font-size:11px;color:var(--muted);line-height:1.5;margin-top:5px}
+.step{
+  width:29px;height:29px;background:linear-gradient(135deg,#f0edff,#e8f5ff);
+  color:#5f46d5;border-radius:10px;display:grid;place-items:center;font-size:11px;font-weight:900;
+  border:1px solid #ddd7ff
+}
+.drop{
+  border:1.5px dashed #c7cfdb;
+  background:linear-gradient(135deg,rgba(251,252,255,.96),rgba(247,249,255,.96));
+  border-radius:17px;padding:23px;text-align:center;transition:.2s
+}
+.drop:hover{border-color:#aa9cf7;transform:translateY(-1px)}
+.drop.drag{background:#f5f1ff;border-color:var(--purple)}
+.drop .ico{font-size:28px}.drop b{display:block;margin:8px 0 4px;font-size:13px}.drop p{font-size:11px;color:var(--muted);margin:0}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px;justify-content:center}
+.btn{
+  background:white;border:1px solid var(--line);border-radius:11px;
+  padding:9px 13px;font-weight:750;font-size:11px;cursor:pointer;transition:.2s
+}
+.btn:hover{transform:translateY(-1px);box-shadow:0 7px 15px rgba(40,47,70,.08)}
+.btn.dark{background:#191a1f;color:#fff;border-color:#191a1f}
+.btn.purple{background:linear-gradient(135deg,var(--purple),var(--purple2));color:#fff;border-color:transparent}
+.btn.danger{color:var(--red);border-color:#f0c7c4;background:#fff8f7}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:12px}
+.stat{
+  background:linear-gradient(135deg,#fbfcff,#f7f9fd);
+  border:1px solid var(--line);padding:10px;border-radius:12px
+}
+.stat strong{display:block;font-size:17px}.stat span{font-size:9px;color:var(--muted)}
+.photos{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-top:12px}
+.photo{aspect-ratio:1;border-radius:13px;overflow:hidden;position:relative;background:#eee;border:1px solid var(--line)}
+.photo img{width:100%;height:100%;object-fit:cover}
+.photo button{position:absolute;right:5px;top:5px;width:23px;height:23px;border:0;border-radius:50%;background:rgba(0,0,0,.7);color:#fff;cursor:pointer}
+.status{font-size:10px;color:var(--muted);margin-top:10px;min-height:15px}
+.bar{height:8px;background:#ececf0;border-radius:999px;overflow:hidden;margin-top:10px}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--purple),var(--blue),var(--cyan));transition:.3s}
+.run{
+  width:100%;border:0;border-radius:13px;
+  background:linear-gradient(135deg,#6d4ef7 0%,#8d5bff 55%,#22bfc0 120%);
+  color:#fff;padding:13px;font-weight:850;cursor:pointer;margin-top:14px;
+  box-shadow:0 12px 22px rgba(111,77,247,.22)
+}
+.run:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field{margin-top:10px}.field label{display:block;color:var(--muted);font-size:10px;font-weight:700;margin-bottom:6px}
+.field input{width:100%;padding:10px 11px;border:1px solid var(--line);border-radius:10px;background:#fff;outline:none}
+.field input:focus{border-color:#a994ff;box-shadow:0 0 0 3px rgba(111,77,247,.08)}
+.detect{
+  background:linear-gradient(135deg,#171920,#202331 60%,#252a3c);
+  color:#fff;border-radius:17px;padding:16px;box-shadow:0 14px 30px rgba(25,28,40,.18)
+}
+.detect small{color:#aeb1ba;font-size:9px}.detect h4{margin:7px 0 9px;font-size:20px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.chip{background:#2c303d;border-radius:999px;padding:5px 8px;font-size:9px}
+.info{
+  display:grid;grid-template-columns:140px 1fr;gap:12px;
+  border:1px solid #d8ebe2;background:linear-gradient(135deg,#f7fcf9,#fbfffd);
+  border-radius:15px;padding:14px;margin-top:12px
+}
+.code{font-size:24px;font-weight:900;color:var(--green)}.tiny{font-size:9px;color:var(--muted);margin-top:4px}.reason{font-size:10px;color:#4e5652;line-height:1.55}
+.names{display:grid;gap:8px}
+.name{
+  padding:10px 11px;border:1px solid var(--line);border-radius:12px;
+  display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;background:rgba(255,255,255,.86)
+}
+.name b{font-size:12px}.meta{font-size:9px;color:var(--muted);margin-top:3px}
+.score{font-size:9px;background:#f0edff;color:#6045d5;padding:5px 7px;border-radius:999px;font-weight:900}
+.good{color:var(--green);font-weight:800}.bad{color:var(--red);font-weight:800}
+.refs{margin-top:13px;border-top:1px solid var(--line);padding-top:11px}.ref{font-size:9px;color:var(--muted);padding:6px 0;border-bottom:1px solid #f1f1f3}
+.empty{min-height:320px;display:grid;place-items:center;text-align:center;color:var(--muted)}
+.hidden{display:none!important}
+.note{background:#fff8e7;border:1px solid #f3d99e;border-radius:12px;padding:11px;font-size:10px;color:#7c5600;line-height:1.5;margin-top:11px}
+.persist{
+  display:flex;justify-content:space-between;gap:10px;align-items:center;
+  padding:12px 13px;border-radius:13px;margin-top:12px;
+  background:linear-gradient(135deg,#f5f1ff,#eef8ff);
+  border:1px solid #ded9ff
+}
+.persist b{font-size:11px}.persist span{display:block;color:var(--muted);font-size:9px;margin-top:3px}
+.history{width:100%;border-collapse:collapse;font-size:10px}
+.history th,.history td{padding:10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.history th{color:var(--muted);font-weight:800;background:rgba(248,249,252,.72)}
+.history td b{font-size:11px}
+.history-wrap{overflow:auto;border:1px solid var(--line);border-radius:14px}
+.footer{
+  margin:28px 0 0;padding:17px 20px;text-align:center;
+  color:#707684;font-size:11px;border-top:1px solid rgba(120,128,150,.18)
+}
+.footer strong{color:#272a33}
+@media(max-width:980px){
+  .app{grid-template-columns:1fr}aside{display:none}main{padding:18px}
+  .grid{grid-template-columns:1fr}.photos{grid-template-columns:repeat(3,1fr)}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<aside>
+<div class="brand"><div class="logo">RV</div><div><h1>RetailVision Local</h1><small>Browser AI catalogue</small></div></div>
+<div class="nav"><div class="active">✦ Product Analyzer</div><div>⌕ Name Intelligence</div><div># HSN Reference</div><div>◫ Persistent History</div></div>
+<div class="side"><b>Saved locally on this browser</b><p>Your product master and naming history are stored in IndexedDB on this computer. No paid AI API or backend is required.</p></div>
+</aside>
+
+<main>
+<div class="top">
+  <div><h2>Local Product Intelligence</h2><p>Saved Master CSV + Local AI + Persistent Naming History.</p></div>
+  <span class="pill">● LOCAL AI • NO API FEE</span>
+</div>
+
+<div class="grid">
+<section class="card">
+<div class="head"><div><h3>Saved Product Master</h3><div class="sub">Upload once. The browser remembers it on this computer.</div></div><div class="step">1</div></div>
+<div class="drop" id="csvDrop">
+  <div class="ico">▤</div><b>Upload or replace product CSV</b><p>Product Name + HSN CODE required</p>
+  <div class="actions"><button class="btn dark" id="csvBtn">Browse CSV</button><button class="btn danger" id="clearMaster">Clear Saved Master</button></div>
+  <input type="file" id="csvInput" accept=".csv" hidden>
+</div>
+<div id="csvFile" class="status">Checking saved master data…</div>
+<div class="stats hidden" id="stats">
+  <div class="stat"><strong id="rows">0</strong><span>ROWS</span></div>
+  <div class="stat"><strong id="unique">0</strong><span>UNIQUE NAMES</span></div>
+  <div class="stat"><strong id="hsns">0</strong><span>HSN CODES</span></div>
+</div>
+<div class="persist" id="persistBox">
+  <div><b id="persistTitle">Local master storage</b><span id="persistText">Your CSV will be saved automatically after upload.</span></div>
+  <span style="font-size:18px">💾</span>
+</div>
+</section>
+
+<section class="card">
+<div class="head"><div><h3>Local AI Engine</h3><div class="sub">Vision and OCR run in the browser. No secret key or backend.</div></div><div class="step">2</div></div>
+<div class="row">
+  <div class="stat"><strong id="aiState">Not loaded</strong><span>VISION MODEL</span></div>
+  <div class="stat"><strong id="gpuState">Checking…</strong><span>COMPUTE</span></div>
+</div>
+<div class="bar"><i id="loadBar"></i></div>
+<div class="status" id="modelStatus">The model loads automatically on first analysis.</div>
+<div class="note"><b>First run:</b> the browser downloads open-source model files. Later runs are usually faster because the browser can cache them.</div>
+</section>
+
+<section class="card">
+<div class="head"><div><h3>Product Images</h3><div class="sub">Paste, drag, or browse one/multiple images of the same product family.</div></div><div class="step">3</div></div>
+<div class="drop" id="imgDrop" tabindex="0">
+  <div class="ico">◩</div><b>Paste or upload product images</b><p>Ctrl+V / Cmd+V • JPG, PNG, WEBP</p>
+  <div class="actions"><button class="btn dark" id="imgBtn">Browse Images</button><button class="btn" id="pasteBtn">Paste</button></div>
+  <input type="file" id="imgInput" accept="image/*" multiple hidden>
+</div>
+<div class="photos" id="photos"></div><div class="status" id="imgStatus">No images selected.</div>
+</section>
+
+<section class="card">
+<div class="head"><div><h3>Retail Naming Settings</h3><div class="sub">Generated names are checked against both the saved master and your persistent naming history.</div></div><div class="step">4</div></div>
+<div class="row">
+  <div class="field"><label>MAX NAME LENGTH</label><input type="number" id="maxLen" min="18" max="50" value="38"></div>
+  <div class="field"><label>STORE STYLE</label><input id="style" value="cute, modern, lifestyle retail"></div>
+</div>
+<div class="field"><label>OPTIONAL CONTEXT</label><input id="context" placeholder="e.g. kids gifting, office, travel, premium"></div>
+<button class="run" id="run" disabled>✦ Analyze Locally & Suggest 10 Names</button>
+<div class="status" id="runStatus">Waiting for saved master and product image.</div>
+</section>
+
+<section class="card wide">
+<div class="head"><div><h3>Analysis Result</h3><div class="sub">Local visual classification, OCR, HSN references and duplicate-safe naming.</div></div><div class="step">5</div></div>
+<div class="empty" id="empty"><div><div style="font-size:36px">✦</div><b>No analysis yet</b><div class="sub">Results will appear here.</div></div></div>
+<div id="result" class="hidden">
+<div class="grid" style="grid-template-columns:.8fr 1.2fr">
+<div>
+  <div class="detect"><small>DETECTED PRODUCT FAMILY</small><h4 id="detected">—</h4><div class="chips" id="chips"></div></div>
+  <div class="info"><div><div class="code" id="hsn">—</div><div class="tiny" id="hsnConf">—</div></div><div class="reason" id="hsnReason"></div></div>
+  <div class="refs"><b style="font-size:11px">Closest CSV references</b><div id="refs"></div></div>
+</div>
+<div>
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:9px">
+    <b style="font-size:12px">10 suggested product names</b>
+    <button class="btn" id="copy">Copy All</button>
+  </div>
+  <div class="names" id="names"></div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="card wide">
+<div class="head">
+  <div><h3>Persistent Naming History</h3><div class="sub">Saved on this browser so future products do not reuse already suggested names.</div></div>
+  <button class="btn danger" id="clearHistory">Clear Naming History</button>
+</div>
+<div class="history-wrap">
+<table class="history">
+<thead><tr><th>Date</th><th>Detected Product</th><th>HSN</th><th>Suggested Names</th><th>Photos</th></tr></thead>
+<tbody id="historyBody"><tr><td colspan="5" style="color:#8a8f99">No saved naming history yet.</td></tr></tbody>
+</table>
+</div>
+</section>
+</div>
+
+<div class="footer">Dashboard is Designed by <strong>Rohit Chougule</strong> &nbsp;•&nbsp; Powered by <strong>Goodgudi</strong></div>
+</main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script type="module">
+import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1';
+env.allowLocalModels = false;
+
+const DB_NAME='RetailVisionLocalDB', DB_VERSION=1;
+const STORE_MASTER='master', STORE_HISTORY='history';
+let db=null;
+
+const S={rows:[],names:new Set(),reserved:new Set(),hsnMap:new Map(),images:[],classifier:null,device:'wasm',history:[]};
+const $=x=>document.getElementById(x);
+const TAXONOMY=[
+'water bottle','sipper bottle','vacuum flask','tumbler','travel mug','ceramic mug','glass cup','lunch box','food container',
+'storage box','organizer box','jewellery box','trinket box','piggy bank','photo frame','table lamp','night lamp','silicone lamp',
+'soft toy','plush toy','keychain','bag charm','luggage tag','handbag','pouch','wallet','coin purse','backpack','tote bag',
+'notebook','journal','diary','pen','pencil','pencil case','stationery set','art kit','DIY craft kit','sticker set','bookmark',
+'hair clip','hair band','scrunchie','hair accessory','bracelet','necklace','earrings','ring','jewellery accessory',
+'phone stand','phone case','cable organizer','desk organizer','alarm clock','wall clock','mirror','comb','cosmetic pouch',
+'candle','room decor','figurine','decorative ornament','plant pot','vase','coaster','tray','plate','bowl','cutlery',
+'umbrella','travel accessory','eye mask','neck pillow','slippers','socks','cap','hat','fashion accessory','kids toy','board game'
+];
+const STYLE_WORDS=['Mochi','Mello','Nova','Pico','Luna','Nook','Pop','Doodle','Bloom','Peachy','Puffy','Mini','Aura','Bunny','Cloud','Misty','Cosmo','Sunny','Berry','Coco','Kiko','Nori','Mimi','Boba'];
+
+function openDB(){
+ return new Promise((resolve,reject)=>{
+  const req=indexedDB.open(DB_NAME,DB_VERSION);
+  req.onupgradeneeded=e=>{
+   const d=e.target.result;
+   if(!d.objectStoreNames.contains(STORE_MASTER)) d.createObjectStore(STORE_MASTER);
+   if(!d.objectStoreNames.contains(STORE_HISTORY)) d.createObjectStore(STORE_HISTORY,{keyPath:'id'});
+  };
+  req.onsuccess=e=>{db=e.target.result;resolve(db)};
+  req.onerror=e=>reject(e.target.error);
+ });
+}
+function idbPut(store,key,value){return new Promise((res,rej)=>{const tx=db.transaction(store,'readwrite');const s=tx.objectStore(store);const r=store===STORE_HISTORY?s.put(value):s.put(value,key);r.onsuccess=()=>res();r.onerror=e=>rej(e.target.error)})}
+function idbGet(store,key){return new Promise((res,rej)=>{const r=db.transaction(store,'readonly').objectStore(store).get(key);r.onsuccess=()=>res(r.result);r.onerror=e=>rej(e.target.error)})}
+function idbGetAll(store){return new Promise((res,rej)=>{const r=db.transaction(store,'readonly').objectStore(store).getAll();r.onsuccess=()=>res(r.result||[]);r.onerror=e=>rej(e.target.error)})}
+function idbClear(store){return new Promise((res,rej)=>{const r=db.transaction(store,'readwrite').objectStore(store).clear();r.onsuccess=()=>res();r.onerror=e=>rej(e.target.error)})}
+
+function norm(s){return String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ')}
+function toks(s){return new Set(norm(s).split(' ').filter(x=>x.length>1))}
+function sim(a,b){a=toks(a);b=toks(b);if(!a.size||!b.size)return 0;let i=0;a.forEach(x=>b.has(x)&&i++);return 2*i/(a.size+b.size)}
+function esc(s){return String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
+function parseCSV(t){let rows=[],r=[],c='',q=false;for(let i=0;i<t.length;i++){const x=t[i],n=t[i+1];if(x=='"'&&q&&n=='"'){c+='"';i++}else if(x=='"'){q=!q}else if(x==','&&!q){r.push(c);c=''}else if((x=='\n'||x=='\r')&&!q){if(x=='\r'&&n=='\n')i++;r.push(c);if(r.some(v=>v.trim()))rows.push(r);r=[];c=''}else c+=x}if(c||r.length){r.push(c);rows.push(r)}return rows}
+
+function hydrateMaster(payload){
+ S.rows=payload.rows||[];
+ S.names=new Set(S.rows.map(x=>norm(x.name)));
+ S.hsnMap=new Map();
+ S.rows.forEach(x=>{if(!x.hsn)return;if(!S.hsnMap.has(x.hsn))S.hsnMap.set(x.hsn,[]);S.hsnMap.get(x.hsn).push(x)});
+ $('stats').classList.toggle('hidden',!S.rows.length);
+ $('rows').textContent=S.rows.length.toLocaleString();
+ $('unique').textContent=S.names.size.toLocaleString();
+ $('hsns').textContent=S.hsnMap.size.toLocaleString();
+ $('csvFile').textContent=S.rows.length?`${payload.fileName||'Saved Product Master'} loaded from browser storage`:'No CSV loaded.';
+ if(S.rows.length){
+  const d=payload.savedAt?new Date(payload.savedAt):new Date();
+  $('persistTitle').textContent='Master data saved locally ✓';
+  $('persistText').textContent=`${S.rows.length.toLocaleString()} products • Last updated ${d.toLocaleDateString()} ${d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}`;
+ }else{
+  $('persistTitle').textContent='Local master storage';
+  $('persistText').textContent='Your CSV will be saved automatically after upload.';
+ }
+ ready();
+}
+async function loadCSV(f){
+ const raw=parseCSV(await f.text()),h=raw[0].map(x=>x.trim());
+ const pi=h.findIndex(x=>norm(x)=='product name'),hi=h.findIndex(x=>norm(x)=='hsn code'),ci=h.findIndex(x=>norm(x)=='category'),si=h.findIndex(x=>norm(x)=='sub category');
+ if(pi<0||hi<0){alert('CSV must contain Product Name and HSN CODE');return}
+ const rows=raw.slice(1).map(r=>({name:(r[pi]||'').trim(),hsn:(r[hi]||'').trim(),cat:ci>=0?(r[ci]||'').trim():'',sub:si>=0?(r[si]||'').trim():''})).filter(x=>x.name);
+ const payload={fileName:f.name,savedAt:Date.now(),rows};
+ await idbPut(STORE_MASTER,'current',payload);
+ hydrateMaster(payload);
+}
+
+function addImages(files){[...files].filter(f=>f.type.startsWith('image/')).forEach(f=>{const r=new FileReader();r.onload=()=>{S.images.push({name:f.name,data:r.result,file:f});renderPhotos();ready()};r.readAsDataURL(f)})}
+function renderPhotos(){$('photos').innerHTML=S.images.map((x,i)=>`<div class="photo"><img src="${x.data}"><button data-i="${i}">×</button></div>`).join('');$('imgStatus').textContent=S.images.length?`${S.images.length} image${S.images.length>1?'s':''} ready.`:'No images selected.';document.querySelectorAll('.photo button').forEach(b=>b.onclick=()=>{S.images.splice(+b.dataset.i,1);renderPhotos();ready()})}
+function ready(){const ok=S.rows.length&&S.images.length;$('run').disabled=!ok;$('runStatus').textContent=ok?'Ready for local analysis.':'Waiting for saved master and product image.'}
+async function detectDevice(){if('gpu' in navigator){S.device='webgpu';$('gpuState').textContent='WebGPU'}else{$('gpuState').textContent='CPU / WASM'}}
+
+async function loadModel(){
+ if(S.classifier)return;
+ $('aiState').textContent='Loading…';$('modelStatus').textContent='Downloading local vision model…';$('loadBar').style.width='20%';
+ try{
+  S.classifier=await pipeline('zero-shot-image-classification','Xenova/clip-vit-base-patch32',{device:S.device,dtype:'q8',progress_callback:p=>{if(p.progress)$('loadBar').style.width=Math.min(95,20+p.progress*.75)+'%'}});
+ }catch(e){
+  if(S.device==='webgpu'){S.device='wasm';$('gpuState').textContent='CPU / WASM fallback';S.classifier=await pipeline('zero-shot-image-classification','Xenova/clip-vit-base-patch32',{dtype:'q8'});}else throw e;
+ }
+ $('loadBar').style.width='100%';$('aiState').textContent='Ready';$('modelStatus').textContent='Vision model loaded locally ✓';
+}
+async function localOCR(file){if(!window.Tesseract)return '';try{const {data:{text}}=await window.Tesseract.recognize(file,'eng',{logger:()=>{}});return text.trim().replace(/\s+/g,' ').slice(0,250)}catch{return ''}}
+function refsFor(q,limit=30){return S.rows.map(x=>({...x,score:Math.max(sim(q,x.name),sim(q,`${x.cat} ${x.sub} ${x.name}`))})).sort((a,b)=>b.score-a.score).slice(0,limit)}
+function chooseHSN(refs){const m=new Map();refs.forEach((r,i)=>{if(!r.hsn)return;const w=(r.score+.05)*(1/(1+i*.03));m.set(r.hsn,(m.get(r.hsn)||0)+w)});const best=[...m.entries()].sort((a,b)=>b[1]-a[1])[0];if(!best)return {code:'—',confidence:0};const total=[...m.values()].reduce((a,b)=>a+b,0)||1;return {code:best[0],confidence:Math.min(95,Math.round(45+50*best[1]/total))}}
+function uniqueness(name){
+ const n=norm(name);
+ if(S.names.has(n))return {ok:false,msg:'Exact name exists in master'};
+ if(S.reserved.has(n))return {ok:false,msg:'Already used in naming history'};
+ let best=0,bn='';
+ for(const r of S.rows){const s=sim(name,r.name);if(s>best){best=s;bn=r.name}}
+ if(best>=.88)return {ok:false,msg:`Very similar to master: ${bn}`};
+ return {ok:true,msg:'Unique in master + history'}
+}
+function productCore(label){return label.split(' ').map(x=>x[0]?.toUpperCase()+x.slice(1)).join(' ')}
+function getMotifs(ocr,refs){
+ const stop=new Set(['with','and','the','for','set','pack','pcs','assorted','color','colour','new','small','large','item','product']);
+ const freq={};refs.slice(0,18).forEach(r=>norm(r.name).split(' ').forEach(w=>{if(w.length>3&&!stop.has(w))freq[w]=(freq[w]||0)+1}));
+ const arr=Object.entries(freq).sort((a,b)=>b[1]-a[1]).map(x=>x[0]).slice(0,6);
+ const o=norm(ocr).split(' ').filter(w=>w.length>3&&!stop.has(w)).slice(0,3);
+ return [...new Set([...o,...arr])];
+}
+function makeNames(label,motifs,maxLen){
+ const type=productCore(label);let out=[];
+ const add=n=>{n=n.replace(/\s+/g,' ').trim().slice(0,maxLen).trim();if(n.length>4&&!out.some(x=>norm(x)==norm(n))&&uniqueness(n).ok)out.push(n)};
+ motifs.slice(0,5).forEach(m=>add(`${m[0].toUpperCase()+m.slice(1)} ${type}`));
+ for(const w of STYLE_WORDS){add(`${w} ${type}`);if(out.length>=10)break}
+ let i=1;while(out.length<10&&i<50){add(`${type} Edit ${i}`);i++}
+ return out.slice(0,10);
+}
+
+async function saveHistory(entry){
+ await idbPut(STORE_HISTORY,null,entry);
+ S.history.unshift(entry);
+ entry.names.forEach(n=>S.reserved.add(norm(n)));
+ renderHistory();
+}
+function renderHistory(){
+ if(!S.history.length){$('historyBody').innerHTML='<tr><td colspan="5" style="color:#8a8f99">No saved naming history yet.</td></tr>';return}
+ $('historyBody').innerHTML=S.history.map(h=>`<tr>
+  <td>${esc(new Date(h.date).toLocaleString())}</td>
+  <td><b>${esc(h.detected)}</b></td>
+  <td>${esc(h.hsn||'—')}</td>
+  <td>${h.names.map(n=>esc(n)).join('<br>')}</td>
+  <td>${h.photos}</td>
+ </tr>`).join('');
+}
+
+async function analyze(){
+ $('run').disabled=true;$('runStatus').textContent='Loading local AI…';
+ try{
+  await loadModel();
+  let agg=new Map(),allOCR=[];
+  for(let i=0;i<S.images.length;i++){
+   $('runStatus').textContent=`Analyzing image ${i+1} of ${S.images.length} locally…`;
+   const out=await S.classifier(S.images[i].data,TAXONOMY,{hypothesis_template:'a retail product that is a {}'});
+   out.slice(0,8).forEach(x=>agg.set(x.label,(agg.get(x.label)||0)+x.score));
+   if(i<2){$('runStatus').textContent=`Reading visible text from image ${i+1}…`;const t=await localOCR(S.images[i].file);if(t)allOCR.push(t)}
+  }
+  const ranked=[...agg.entries()].sort((a,b)=>b[1]-a[1]),label=ranked[0]?.[0]||'retail product';
+  const visualConf=Math.min(99,Math.round(100*(ranked[0]?.[1]||0)/S.images.length)),ocr=allOCR.join(' | ');
+  const refs=refsFor(`${label} ${ocr}`,40),h=chooseHSN(refs),motifs=getMotifs(ocr,refs),names=makeNames(label,motifs,+$('maxLen').value||38);
+  const data={label,visualConf,ocr,ranked,refs,h,motifs,names};render(data);
+  await saveHistory({id:crypto.randomUUID(),date:Date.now(),detected:productCore(label),hsn:h.code,names,photos:S.images.length});
+  $('runStatus').textContent='Local analysis complete and history saved ✓';
+ }catch(e){console.error(e);$('runStatus').textContent='Error: '+e.message}
+ finally{$('run').disabled=false}
+}
+function render(r){
+ $('empty').classList.add('hidden');$('result').classList.remove('hidden');$('detected').textContent=productCore(r.label);
+ const chips=[`Vision ${r.visualConf}%`,...r.ranked.slice(1,4).map(x=>x[0]),...(r.motifs||[]).slice(0,3)];
+ $('chips').innerHTML=chips.map(x=>`<span class="chip">${esc(x)}</span>`).join('');
+ $('hsn').textContent=r.h.code;$('hsnConf').textContent=`Reference confidence ${r.h.confidence}%`;
+ $('hsnReason').textContent=`HSN is inferred from the closest matching products in your saved CSV after local visual classification${r.ocr?` and OCR text "${r.ocr.slice(0,80)}"`:''}. Review before final tax use.`;
+ $('refs').innerHTML=r.refs.slice(0,8).map(x=>`<div class="ref">${esc(x.name)} · HSN ${esc(x.hsn||'—')} · similarity ${Math.round(x.score*100)}%</div>`).join('');
+ $('names').innerHTML=r.names.map((n,i)=>{const u=uniqueness(n);return `<div class="name"><div><b>${i+1}. ${esc(n)}</b><div class="meta"><span class="${u.ok?'good':'bad'}">${esc(u.msg)}</span> · checked against saved master + history</div></div><span class="score">${Math.max(75,96-i*2)}%</span></div>`}).join('');
+ $('copy').onclick=()=>navigator.clipboard.writeText(r.names.join('\n'));
+}
+
+$('csvBtn').onclick=()=>$('csvInput').click();
+$('csvInput').onchange=e=>e.target.files[0]&&loadCSV(e.target.files[0]);
+$('imgBtn').onclick=()=>$('imgInput').click();
+$('imgInput').onchange=e=>addImages(e.target.files);
+$('pasteBtn').onclick=()=>{$('imgDrop').focus();$('imgStatus').textContent='Press Ctrl+V / Cmd+V now.'};
+document.addEventListener('paste',e=>{const fs=[...e.clipboardData.items].filter(i=>i.type.startsWith('image/')).map(i=>i.getAsFile()).filter(Boolean);if(fs.length)addImages(fs)});
+for(const [id,type] of [['csvDrop','csv'],['imgDrop','img']]){
+ const el=$(id);
+ el.ondragover=e=>{e.preventDefault();el.classList.add('drag')};
+ el.ondragleave=()=>el.classList.remove('drag');
+ el.ondrop=e=>{e.preventDefault();el.classList.remove('drag');type==='csv'?(e.dataTransfer.files[0]&&loadCSV(e.dataTransfer.files[0])):addImages(e.dataTransfer.files)}
+}
+$('run').onclick=analyze;
+
+$('clearMaster').onclick=async()=>{
+ if(!confirm('Clear the saved Product Master from this browser?'))return;
+ await idbPut(STORE_MASTER,'current',{rows:[],fileName:'',savedAt:Date.now()});
+ hydrateMaster({rows:[]});
+}
+$('clearHistory').onclick=async()=>{
+ if(!confirm('Clear all saved naming history from this browser?'))return;
+ await idbClear(STORE_HISTORY);S.history=[];S.reserved=new Set();renderHistory();
+}
+
+async function init(){
+ try{
+  await openDB();
+  const master=await idbGet(STORE_MASTER,'current');
+  if(master&&master.rows?.length)hydrateMaster(master);else hydrateMaster({rows:[]});
+  S.history=(await idbGetAll(STORE_HISTORY)).sort((a,b)=>b.date-a.date);
+  S.reserved=new Set(S.history.flatMap(h=>(h.names||[]).map(norm)));
+  renderHistory();
+ }catch(e){
+  console.error(e);$('csvFile').textContent='Local storage could not be initialized. Browser private mode may block IndexedDB.';
+ }
+ detectDevice();ready();
+}
+init();
+</script>
+</body>
+</html>
